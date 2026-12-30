@@ -1,1256 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title>Project Peer Media</title>
-
-    <!-- Favicon -->
-    <link rel="shortcut icon" href="assets/images/logo/logo.svg">
-    <link href="assets/css/app.min.css" rel="stylesheet">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Play:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="assets/css/custom.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <!-- A custom PeerJS host or CDN must be added here too. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <title>Live Connect</title>
+    <meta name="description" content="Private video calls, chat, screen sharing and file transfer between two people, straight from the browser.">
+    <meta name="theme-color" content="#2b1846">
+    <link rel="icon" href="assets/images/logo/logo.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/css/app.css">
+    <script src="assets/vendor/peerjs.min.js" defer></script>
+    <script src="assets/js/main.js" type="module"></script>
 </head>
+<body data-view="home">
 
-<body>
-    <div class="app">
-        <!-- Content Wrapper START -->
-        <div class="main-content" style="height: 100vh;">
-            <div class="row centered">
-                <div class="col-sm-6 offset-sm-3">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-6" id="local-peer">
-                                    <div class="media">
-                                        <div class="avatar avatar-icon avatar-badge avatar-square m-r-10">
-                                            <i class="anticon anticon-user text-dark"></i>
-                                            <span class="badge badge-indicator badge-danger"></span>
-                                        </div>
-                                        <div class="m-l-10">
-                                            <h6 class="m-b-0">You</h6>
-                                            <span class="text-muted font-size-13">Offline</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-6" id="remote-peer">
-                                    <div class="media">
-                                        <div class="avatar avatar-icon avatar-badge avatar-square m-r-10">
-                                            <i class="anticon anticon-user text-dark"></i>
-                                            <span class="badge badge-indicator badge-danger"></span>
-                                        </div>
-                                        <div class="m-l-10">
-                                            <h6 class="m-b-0">Remote</h6>
-                                            <span class="text-muted font-size-13">Offline</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="text-center">
-                        <div class="d-inline-block">
-                            <button id="disconnect-btn" class="btn btn-icon btn-danger btn-rounded btn-tone d-none"
-                                title="Disconnect">
-                                <i class="bi bi-x-circle"></i>
-                            </button>
-                            <button id="reconnect-btn" class="btn btn-icon btn-success btn-rounded btn-tone d-none"
-                                title="Reconnect">
-                                <i class="bi bi-arrow-clockwise"></i>
-                            </button>
-                        </div>
-                        <div class="d-inline-block">
-                            <button class="btn btn-icon btn-primary btn-rounded btn-tone" title="Make Call"
-                                id="make-call-btn">
-                                <i class="bi bi-telephone"></i>
-                            </button>
-                        </div>
-                        <div class="d-inline-block">
-                            <button class="btn btn-icon btn-info btn-rounded btn-tone" title="Send Message"
-                                id="message-btn">
-                                <i class="bi bi-chat-left-text"></i>
-                            </button>
-                        </div>
-                        <div class="d-inline-block ml-3">
-                            <span id="connection-status" class="badge badge-secondary">Connecting...</span>
-                        </div>
-
-                    </div>
+    <main id="home">
+        <div class="home-copy">
+            <p class="brand"><img src="assets/images/logo/logo.svg" alt="" width="42" height="28"> Live Connect</p>
+            <h1 id="home-title">A private line for two.</h1>
+            <p id="home-lede" class="lede">Open a room, send the link to one person, then talk, share your screen or swap files. No account needed.</p>
+            <p id="unsupported" class="error" hidden>This browser can’t make calls. Use a current version of Chrome, Edge, Firefox or Safari.</p>
+            <div id="home-form">
+                <label class="field">Your name
+                    <input id="name-input" maxlength="40" autocomplete="given-name" placeholder="Guest">
+                </label>
+                <div id="invited-actions" class="stack" hidden>
+                    <button id="join-btn" class="btn primary" type="button">Join the room</button>
+                    <button id="fresh-btn" class="btn quiet" type="button">Open a different room instead</button>
                 </div>
+                <form id="start-actions" class="stack" novalidate>
+                    <button id="create-btn" class="btn primary" type="button">Open a room</button>
+                    <label class="field">Have a link or code?
+                        <span class="joined">
+                            <input id="code-input" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh-jkmn" aria-describedby="code-error">
+                            <button class="btn outline" type="submit">Join</button>
+                        </span>
+                    </label>
+                    <p id="code-error" class="error" role="alert" hidden>That isn’t a room code. It has 12 letters and numbers, like abcd-efgh-jkmn.</p>
+                </form>
             </div>
         </div>
+        <div class="home-art"><img src="assets/images/logo/logo.svg" alt=""></div>
+    </main>
 
+    <div id="room" data-chat="closed" data-incall="false">
+        <header>
+            <img src="assets/images/logo/logo.svg" alt="Live Connect" width="36" height="24">
+            <p id="link-status" role="status"></p>
+            <button id="copy-btn" class="code-btn" type="button" title="Copy invite link" aria-label="Copy invite link">
+                <span id="room-code"></span><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#link-45deg"/></svg>
+            </button>
+            <span class="spacer"></span>
+            <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#gear-fill"/></svg></button>
+            <button id="leave-btn" class="icon-btn" type="button" title="Leave room" aria-label="Leave room"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#box-arrow-right"/></svg></button>
+        </header>
 
-        <!-- Ringing Modal -->
-        <div class="modal fade" id="ringing-modal" tabindex="-1" role="dialog" aria-labelledby="ringingModalLabel"
-            aria-hidden="true" data-backdrop="static" data-keyboard="false">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-body text-center p-4">
-                        <div class="ringing-animation mb-3">
-                            <i class="bi bi-telephone-fill text-primary" style="font-size: 3rem;"></i>
+        <main id="stage" data-layout="split">
+            <section id="them" class="tile" data-present="false" data-video="false" aria-label="Other person">
+                <video id="remote-video" autoplay playsinline></video>
+                <div class="face">
+                    <span id="them-avatar" class="avatar" aria-hidden="true"></span>
+                    <p id="them-detail"></p>
+                    <div id="invite" hidden>
+                        <input id="invite-link" readonly aria-label="Invite link">
+                        <div class="row">
+                            <button id="invite-copy" class="btn primary" type="button">Copy link</button>
+                            <button id="invite-share" class="btn outline" type="button">Share</button>
                         </div>
-                        <h5 class="modal-title mb-3" id="ringingModalLabel">Incoming Call</h5>
-                        <p class="text-muted mb-4">Remote peer is calling...</p>
-                        <div class="d-flex justify-content-center gap-2">
-                            <button type="button" class="btn btn-success btn-lg px-4" id="accept-call-btn">
-                                <i class="bi bi-telephone-fill me-2"></i> Accept
-                            </button>
-                            <button type="button" class="btn btn-danger btn-lg px-4" id="decline-call-btn">
-                                <i class="bi bi-telephone-x-fill me-2"></i> Decline
-                            </button>
-                        </div>
+                    </div>
+                    <div id="full-actions" class="row" hidden>
+                        <button id="retry-btn" class="btn outline" type="button">Try again</button>
+                        <button id="new-room-btn" class="btn primary" type="button">Open a new room</button>
                     </div>
                 </div>
+                <p class="nameplate"><b id="them-name"></b> <span id="them-state"></span></p>
+            </section>
+            <section id="me" class="tile" data-video="false" aria-label="You">
+                <video id="local-video" autoplay playsinline muted></video>
+                <div class="face"><span id="me-avatar" class="avatar" aria-hidden="true"></span></div>
+                <p class="nameplate"><b id="me-name"></b> <span id="me-state"></span></p>
+            </section>
+            <div class="call-info">
+                <span id="call-status" role="status"></span>
+                <span id="quality" role="img" hidden><i></i><i></i><i></i></span>
             </div>
-        </div>
+            <button id="fullscreen-btn" class="icon-btn" type="button" title="Full screen" aria-label="Full screen"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#fullscreen"/></svg></button>
+        </main>
 
-        <!-- Call Type Selection Modal -->
-        <div class="modal fade" id="call-type-modal" tabindex="-1" role="dialog" aria-labelledby="callTypeModalLabel"
-            aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-body text-center p-4">
-                        <h5 class="modal-title mb-3" id="callTypeModalLabel">Select Call Type</h5>
-                        <p class="text-muted mb-4">Choose your preferred call type:</p>
-                        <div class="d-flex justify-content-center gap-3">
-                            <button type="button" class="btn btn-primary btn-lg px-4" id="video-call-btn">
-                                <i class="bi bi-camera-video-fill me-2"></i> Video Call
-                            </button>
-                            <button type="button" class="btn btn-info btn-lg px-4" id="audio-call-btn">
-                                <i class="bi bi-mic-fill me-2"></i> Audio Call
-                            </button>
-                        </div>
-                    </div>
-                </div>
+        <aside id="chat" aria-label="Chat">
+            <div class="chat-head">
+                <h2>Chat</h2>
+                <button id="chat-close" class="icon-btn" type="button" title="Close chat" aria-label="Close chat"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#x-lg"/></svg></button>
             </div>
-        </div>
+            <p id="chat-empty">Messages and files go directly to the other person and disappear when you close this tab.</p>
+            <div id="chat-log" role="log" tabindex="0" aria-label="Messages"></div>
+            <p id="typing" aria-live="polite"></p>
+            <form id="chat-form">
+                <button id="attach-btn" class="icon-btn" type="button" title="Send a file" aria-label="Send a file"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#paperclip"/></svg></button>
+                <textarea id="chat-input" rows="1" maxlength="4000" aria-label="Message"></textarea>
+                <button class="icon-btn send" type="submit" title="Send" aria-label="Send"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#send-fill"/></svg></button>
+                <input id="file-input" type="file" multiple hidden>
+            </form>
+        </aside>
 
-        <div class="modal fade" id="video-calling-modal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel"
-            aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-fullscreen" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="exampleModalLabel">Video Call</h5>
-                        <button type="button" class="close" data-dismiss="modal">
-                            <i class="anticon anticon-close"></i>
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        <div id="video-container">
-                            <video id="local-video" autoplay muted></video>
-                            <video id="remote-video" autoplay></video>
-                            <div id="audio-only-indicator" class="d-none text-center">
-                                <i class="bi bi-mic-fill text-info" style="font-size: 3rem;"></i>
-                                <p class="mt-2 text-muted">Audio Call Active</p>
-                            </div>
-                        </div>
-
-                        <div class="w-100 text-center mt-3">
-                            <div class="d-inline-block">
-                                <button id="modal-disconnect-btn" class="btn btn-icon btn-danger btn-rounded btn-tone"
-                                    title="Disconnect">
-                                    <i class="bi bi-x"></i>
-                                </button>
-                            </div>
-                            <div class="d-inline-block">
-                                <button id="modal-reconnect-btn" class="btn btn-icon btn-success btn-rounded btn-tone"
-                                    title="Reconnect">
-                                    <i class="bi bi-arrow-clockwise"></i>
-                                </button>
-                            </div>
-                            <div class="d-inline-block">
-                                <button id="toggle-audio-btn" class="btn btn-icon btn-warning btn-rounded btn-tone"
-                                    title="Toggle Audio">
-                                    <i class="bi bi-mic-fill"></i>
-                                </button>
-                            </div>
-                            <div class="d-inline-block">
-                                <button class="btn btn-icon btn-info btn-rounded btn-tone" data-toggle="modal"
-                                    data-target="#in_chat_modal" title="Chat">
-                                    <i class="bi bi-chat-left-text"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- <div class="modal-footer d-flex justify-content-center w-100">
-                        
-                    </div> -->
-                </div>
+        <nav id="controls" aria-label="Call controls">
+            <div class="group before-call">
+                <button id="video-call-btn" class="btn call" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#camera-video-fill"/></svg>Video call</button>
+                <button id="audio-call-btn" class="btn call alt" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#telephone-fill"/></svg>Voice call</button>
             </div>
-        </div>
-
-        <div class="modal fade" id="in_chat_modal" tabindex="-1" role="dialog" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header justify-content-between align-items-center">
-                        <h5 class="modal-title"><i class="bi bi-chat-left-text"></i> Chat</h5>
-                        <button type="button" class="btn btn-icon btn-danger btn-rounded btn-tone"
-                            onclick="modal_toggle('in_chat_modal')">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-                    <div class="modal-body p-0 d-flex flex-column" style="flex:1; min-height:0;">
-                        <div id="chat-messages" class="flex-grow-1 overflow-auto p-3" style="min-height:0;"></div>
-                    </div>
-                    <div class="modal-footer d-flex justify-content-center w-100">
-                        <div class="input-group mb-3">
-                            <!-- <div class="input-group-prepend">
-                                <span class="input-group-text" style="border-radius:0px">
-                                    <i class="bi bi-journal-arrow-up"></i>
-                                </span>
-                            </div> -->
-                            <input type="text" class="form-control" id="message-input"
-                                placeholder="Type your message..." aria-label="Message input">
-                            <div class="input-group-append">
-                                <button type="button" class="input-group-text" id="send-message-btn"
-                                    style="border-radius:0px">
-                                    <b class="bi bi-send"></b>
-                                    &emsp13; Send
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div class="group in-call">
+                <button id="mic-btn" class="ctl" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#mic-fill"/></svg><span>Mute</span></button>
+                <button id="cam-btn" class="ctl" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#camera-video-fill"/></svg><span>Stop video</span></button>
+                <button id="flip-btn" class="ctl" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#arrow-repeat"/></svg><span>Flip</span></button>
+                <button id="share-btn" class="ctl" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#display"/></svg><span>Share screen</span></button>
             </div>
-        </div>
+            <button id="chat-btn" class="ctl" type="button" aria-controls="chat" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#chat-left-text-fill"/></svg><span>Chat</span><b id="unread" hidden></b></button>
+            <button id="hangup-btn" class="ctl hangup" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#telephone-x-fill"/></svg><span>End call</span></button>
+        </nav>
     </div>
 
-    <audio id="ringtone" src="assets/sounds/ring-tone-68676.mp3" preload="auto"></audio>
-
-    <!-- Core Vendors JS -->
-    <script src="assets/js/vendors.min.js"></script>
-
-    <!-- Core JS -->
-    <script src="assets/js/app.min.js"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script>
-
-    <script>
-        const peerId1 = '11111-22222-33333-44444-55555';
-        const peerId2 = '66666-77777-88888-99999-00000';
-        let currentPeerId = null;
-        let remotePeerId = null;
-        let peer = null;
-        let connection = null;
-        let currentCall = null;
-        let incomingCall = null;
-        let callType = 'video'; // 'video' or 'audio'
-
-        const localVideo = document.getElementById('local-video');
-        const mainVideo = document.getElementById('remote-video');
-        const disconnectBtn = document.getElementById('disconnect-btn');
-        const reconnectBtn = document.getElementById('reconnect-btn');
-        const acceptCallBtn = document.getElementById('accept-call-btn');
-        const declineCallBtn = document.getElementById('decline-call-btn');
-        const videoCallBtn = document.getElementById('video-call-btn');
-        const audioCallBtn = document.getElementById('audio-call-btn');
-        const makeCallBtn = document.getElementById('make-call-btn');
-        const messageBtn = document.getElementById('message-btn');
-        const connectionStatus = document.getElementById('connection-status');
-        const audioOnlyIndicator = document.getElementById('audio-only-indicator');
-        const modalDisconnectBtn = document.getElementById('modal-disconnect-btn');
-        const modalReconnectBtn = document.getElementById('modal-reconnect-btn');
-        const toggleAudioBtn = document.getElementById('toggle-audio-btn');
-
-        const peerStatus = {
-            [peerId1]: 'offline',
-            [peerId2]: 'offline'
-        };
-
-        let idleTimeout = null;
-        const idleLimit = 15 * 60 * 1000; // 15 minutes in milliseconds
-
-        // const iceServers = [
-        //     { urls: "stun:stun.l.google.com:19302" }, // Optional STUN server
-        //     {
-        //         urls: "turn:try-turn.vercel.app", // Your TURN server URL
-        //         username: "user", // Your TURN username
-        //         credential: "password" // Your TURN password
-        //     }
-        // ];
-
-        const iceServers = [
-            { urls: "stun:stun.relay.metered.ca:80" },
-            { urls: "turn:global.relay.metered.ca:80", username: "6ed4d24ab2e8604c7bdabb8e", credential: "LzTqOJjNlKdD67pv" },
-            { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "6ed4d24ab2e8604c7bdabb8e", credential: "LzTqOJjNlKdD67pv" },
-            { urls: "turn:global.relay.metered.ca:443", username: "6ed4d24ab2e8604c7bdabb8e", credential: "LzTqOJjNlKdD67pv" },
-            { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "6ed4d24ab2e8604c7bdabb8e", credential: "LzTqOJjNlKdD67pv" }
-        ];
-
-        // Modal toggle function
-        function modal_toggle(id) {
-            console.log('Opening modal:', id);
-            const modalElement = document.getElementById(id);
-            if (modalElement) {
-                console.log('Modal element found:', modalElement);
-                console.log('Modal classes:', modalElement.className);
-                console.log('Modal display style:', modalElement.style.display);
-                console.log('Modal visibility:', modalElement.style.visibility);
-
-                try {
-                    // Try Bootstrap modal first
-                    $('#' + id).modal('toggle');
-                    console.log('Bootstrap modal show called');
-                } catch (error) {
-                    console.error('Bootstrap modal error:', error);
-                    // Fallback to manual show
-                    modalElement.style.display = 'block';
-                    modalElement.classList.add('show');
-                    console.log('Manual modal show applied');
-                }
-            } else {
-                console.error('Modal element not found:', id);
-            }
-        }
-
-        // Test function for debugging
-        window.testModal = function () {
-            console.log('Testing modal manually...');
-            modal_toggle('in_chat_modal');
-        };
-
-        // Function to get media stream based on call type
-        async function getMediaStream(type) {
-            try {
-                if (type === 'video') {
-                    return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                } else {
-                    return await navigator.mediaDevices.getUserMedia({ audio: true });
-                }
-            } catch (err) {
-                console.error('Failed to get media:', err);
-                // Fallback to audio only if video fails
-                if (type === 'video') {
-                    console.log('Falling back to audio only');
-                    try {
-                        return await navigator.mediaDevices.getUserMedia({ audio: true });
-                    } catch (audioErr) {
-                        console.error('Failed to get audio:', audioErr);
-                        throw audioErr;
-                    }
-                }
-                throw err;
-            }
-        }
-
-        // Initialize with video stream
-        getMediaStream('video')
-            .then(stream => {
-                localVideo.srcObject = stream;
-
-                function setupPeer(id) {
-                    if (peer) {
-                        peer.destroy(); // Ensure the previous peer instance is properly destroyed
-                    }
-
-                    if (connection && connection.open) {
-                        connection.close();
-                    }
-
-                    peer = new Peer(id, { config: { iceServers } });
-
-                    peer.on('connection', conn => {
-                        if (connection && connection.open) {
-                            // Already have a connection, close the new one
-                            conn.close();
-                            return;
-                        }
-                        connection = conn;
-                        conn.on('open', () => {
-                            console.log('Connection established with ' + conn.peer);
-                            disconnectBtn.classList.remove('d-none');
-                            reconnectBtn.classList.add('d-none');
-                            resetIdleTimeout(); // Reset the idle timeout when the connection is established
-                            console.log('Connection ready - user can now make calls');
-                        });
-                        conn.on('data', (data) => {
-                            console.log('Received data:', data);
-                            if (data.type === 'status-update') {
-                                peerStatus[data.peerID] = data.status;
-                                updateStatus(data.peerID, data.status === 'online' ? 'Online' : 'Idle', data.status === 'online' ? 'success' : 'warning');
-                            }
-                            if (data.type === 'call-declined') {
-                                console.log('Call was declined by peer');
-                                // Close any open modals
-                                $('#ringing-modal').modal('hide');
-                                $('#call-type-modal').modal('hide');
-                                $('#video-calling-modal').modal('hide');
-                                // Set status to online and update UI
-                                peerStatus[currentPeerId] = 'online';
-                                updateStatus(currentPeerId, 'Online', 'success');
-                                notifyPeers('online');
-                            }
-                        });
-                        conn.on('close', () => {
-                            console.log('Connection closed with ' + conn.peer);
-                            peerStatus[conn.peer] = 'offline';
-                            updateStatus(conn.peer, 'Offline', 'danger');
-                            disconnectBtn.classList.add('d-none');
-                            reconnectBtn.classList.remove('d-none');
-                        });
-                    });
-
-                    peer.on('open', peerId => {
-                        console.log('My peer ID is: ' + peerId);
-                        currentPeerId = peerId;
-                        peerStatus[peerId] = 'online';
-                        updateStatus(peerId, 'Online', 'success');
-                        remotePeerId = (peerId === peerId1) ? peerId2 : peerId1;
-
-                        // Update connection status
-                        connectionStatus.textContent = 'Connecting...';
-                        connectionStatus.className = 'badge badge-warning';
-
-                        // Try connecting to the remote peer
-                        tryConnectToRemotePeer();
-
-                        // Don't automatically call - wait for user to initiate call
-                        console.log('Ready to make or receive calls');
-                    });
-
-                    peer.on('call', call => {
-                        if (!remotePeerId) {
-                            remotePeerId = call.peer;
-                        }
-                        console.log('Incoming call from ' + remotePeerId);
-                        incomingCall = call;
-                        // Set callType from metadata
-                        callType = (call.metadata && call.metadata.type) ? call.metadata.type : 'video';
-                        // Play ringing sound
-                        playRingtone();
-                        // Show ringing modal
-                        $('#ringing-modal').modal('show');
-                    });
-
-                    peer.on('connection', conn => {
-                        console.log('Incoming connection from ' + conn.peer);
-                        // Handle incoming connection
-                        conn.on('open', () => {
-                            console.log('Incoming connection opened with ' + conn.peer);
-                            connection = conn;
-                            remotePeerId = conn.peer;
-
-                            // Update connection status
-                            connectionStatus.textContent = 'Connected';
-                            connectionStatus.className = 'badge badge-success';
-                            disconnectBtn.classList.remove('d-none');
-                            reconnectBtn.classList.add('d-none');
-
-                            // Set up data handler for incoming connection
-                            conn.on('data', (data) => {
-                                console.log('Received data from incoming connection:', data);
-                                if (data.type === 'status-update') {
-                                    peerStatus[data.peerID] = data.status;
-                                    if (data.status === 'active') {
-                                        updateStatus(data.peerID, 'In Call', 'info');
-                                    } else if (data.status === 'online') {
-                                        updateStatus(data.peerID, 'Online', 'success');
-                                    } else if (data.status === 'idle') {
-                                        updateStatus(data.peerID, 'Idle', 'warning');
-                                    }
-                                } else if (data.type === 'connection-established') {
-                                    console.log('Connection established with peer:', data.peerID);
-                                    // Send acknowledgment back
-                                    conn.send({
-                                        type: 'connection-acknowledged',
-                                        peerID: currentPeerId,
-                                        timestamp: Date.now()
-                                    });
-                                } else if (data.type === 'connection-acknowledged') {
-                                    console.log('Connection acknowledged by peer:', data.peerID);
-                                } else if (data.type === 'status-request') {
-                                    console.log('Status request from peer:', data.peerID);
-                                    // Send current status back
-                                    conn.send({
-                                        type: 'status-update',
-                                        peerID: currentPeerId,
-                                        status: peerStatus[currentPeerId] || 'online'
-                                    });
-                                } else if (data.type === 'chat-message') {
-                                    handleIncomingMessage(data);
-                                } else if (data.type === 'call-declined') {
-                                    console.log('Call was declined by peer');
-                                    // Close any open modals
-                                    $('#ringing-modal').modal('hide');
-                                    $('#call-type-modal').modal('hide');
-                                    $('#video-calling-modal').modal('hide');
-                                    // Set status to online and update UI
-                                    peerStatus[currentPeerId] = 'online';
-                                    updateStatus(currentPeerId, 'Online', 'success');
-                                    notifyPeers('online');
-                                }
-                            });
-
-                            conn.on('close', () => {
-                                console.log('Incoming connection closed with ' + conn.peer);
-                                peerStatus[conn.peer] = 'offline';
-                                updateStatus(conn.peer, 'Offline', 'danger');
-                                disconnectBtn.classList.add('d-none');
-                                reconnectBtn.classList.remove('d-none');
-
-                                // Update connection status
-                                connectionStatus.textContent = 'Disconnected';
-                                connectionStatus.className = 'badge badge-danger';
-                            });
-
-                            // Send connection acknowledgment
-                            conn.send({
-                                type: 'connection-established',
-                                peerID: currentPeerId,
-                                timestamp: Date.now()
-                            });
-
-                            // Sync connection status after a short delay
-                            setTimeout(() => {
-                                syncConnectionStatus();
-                            }, 500);
-
-                            // Set up periodic status sync
-                            setInterval(() => {
-                                if (connection && connection.open) {
-                                    syncConnectionStatus();
-                                }
-                            }, 30000); // Sync every 30 seconds
-                        });
-                    });
-
-                    peer.on('error', err => {
-                        console.error('PeerJS error:', err);
-                        if (err.type === 'unavailable-id') {
-                            if (id === peerId1) {
-                                setupPeer(peerId2);
-                            } else {
-                                alert('Room is full');
-                            }
-                        }
-
-                        // Update connection status on error
-                        connectionStatus.textContent = 'Error';
-                        connectionStatus.className = 'badge badge-danger';
-                    });
-
-                    peer.on('disconnected', () => {
-                        console.log('Peer disconnected');
-                        handleDisconnection();
-
-                        // Update connection status
-                        connectionStatus.textContent = 'Disconnected';
-                        connectionStatus.className = 'badge badge-danger';
-                    });
-
-                    window.addEventListener('beforeunload', () => {
-                        handleDisconnection();
-                    });
-
-                    document.addEventListener('visibilitychange', handleVisibilityChange);
-                }
-
-                async function tryConnectToRemotePeer() {
-                    if (!remotePeerId) return;
-
-                    // Don't create duplicate connections
-                    if (connection && connection.open) {
-                        console.log('Connection already exists, skipping duplicate connection');
-                        return;
-                    }
-
-                    const conn = peer.connect(remotePeerId);
-                    conn.on('open', () => {
-                        console.log('Connection established with ' + remotePeerId);
-                        connection = conn;
-                        peerStatus[remotePeerId] = 'online';
-                        updateStatus(remotePeerId, 'Online', 'success');
-                        disconnectBtn.classList.remove('d-none');
-                        reconnectBtn.classList.add('d-none');
-                        resetIdleTimeout(); // Reset the idle timeout when the connection is established
-
-                        // Update connection status
-                        connectionStatus.textContent = 'Connected';
-                        connectionStatus.className = 'badge badge-success';
-
-                        // Send connection acknowledgment to remote peer
-                        conn.send({
-                            type: 'connection-established',
-                            peerID: currentPeerId,
-                            timestamp: Date.now()
-                        });
-
-                        // Sync connection status after a short delay
-                        setTimeout(() => {
-                            syncConnectionStatus();
-                        }, 500);
-
-                        // Set up periodic status sync
-                        setInterval(() => {
-                            if (connection && connection.open) {
-                                syncConnectionStatus();
-                            }
-                        }, 30000); // Sync every 30 seconds
-
-                        // Don't automatically open modal - wait for user to initiate call
-                        console.log('Connection ready - user can now make calls');
-                    });
-
-                    conn.on('data', (data) => {
-                        console.log('Received data:', data);
-                        if (data.type === 'status-update') {
-                            peerStatus[data.peerID] = data.status;
-                            if (data.status === 'active') {
-                                updateStatus(data.peerID, 'In Call', 'info');
-                            } else if (data.status === 'online') {
-                                updateStatus(data.peerID, 'Online', 'success');
-                            } else if (data.status === 'idle') {
-                                updateStatus(data.peerID, 'Idle', 'warning');
-                            }
-                        } else if (data.type === 'connection-established') {
-                            console.log('Connection established with peer:', data.peerID);
-                            // Update local connection status when remote peer confirms connection
-                            connectionStatus.textContent = 'Connected';
-                            connectionStatus.className = 'badge badge-success';
-                            disconnectBtn.classList.remove('d-none');
-                            reconnectBtn.classList.add('d-none');
-
-                            // Send acknowledgment back
-                            conn.send({
-                                type: 'connection-acknowledged',
-                                peerID: currentPeerId,
-                                timestamp: Date.now()
-                            });
-                        } else if (data.type === 'connection-acknowledged') {
-                            console.log('Connection acknowledged by peer:', data.peerID);
-                        } else if (data.type === 'status-request') {
-                            console.log('Status request from peer:', data.peerID);
-                            // Send current status back
-                            conn.send({
-                                type: 'status-update',
-                                peerID: currentPeerId,
-                                status: peerStatus[currentPeerId] || 'online'
-                            });
-                        } else if (data.type === 'chat-message') {
-                            handleIncomingMessage(data);
-                        } else if (data.type === 'call-declined') {
-                            console.log('Call was declined by peer');
-                            // Close any open modals
-                            $('#ringing-modal').modal('hide');
-                            $('#call-type-modal').modal('hide');
-                            $('#video-calling-modal').modal('hide');
-                            // Set status to online and update UI
-                            peerStatus[currentPeerId] = 'online';
-                            updateStatus(currentPeerId, 'Online', 'success');
-                            notifyPeers('online');
-                        }
-                    });
-                    conn.on('close', () => {
-                        console.log('Connection closed with ' + remotePeerId);
-                        peerStatus[remotePeerId] = 'offline';
-                        updateStatus(remotePeerId, 'Offline', 'danger');
-                        disconnectBtn.classList.add('d-none');
-                        reconnectBtn.classList.remove('d-none');
-
-                        // Update connection status
-                        connectionStatus.textContent = 'Disconnected';
-                        connectionStatus.className = 'badge badge-danger';
-                    });
-                }
-
-                function updateStatus(peerID, status, badge) {
-                    const peerElement = peerID === currentPeerId ? document.getElementById('local-peer') : document.getElementById('remote-peer');
-                    if (peerElement) {
-                        const statusElement = peerElement.querySelector('.text-muted');
-                        const badgeElement = peerElement.querySelector('.badge-indicator');
-
-                        if (statusElement) {
-                            statusElement.textContent = status;
-                        }
-                        if (badgeElement) {
-                            badgeElement.className = `badge badge-indicator badge-${badge}`;
-                        }
-                    }
-                }
-
-                function handleVisibilityChange() {
-                    if (document.visibilityState === 'hidden') {
-                        if (connection && connection.open) {
-                            peerStatus[currentPeerId] = 'idle';
-                            updateStatus(currentPeerId, 'Idle', 'warning');
-                            notifyPeers('idle');
-                            startIdleTimeout();
-                        }
-                    } else if (document.visibilityState === 'visible') {
-                        if (connection && connection.open) {
-                            peerStatus[currentPeerId] = 'online';
-                            updateStatus(currentPeerId, 'Online', 'success');
-                            notifyPeers('online');
-                            clearIdleTimeout();
-                        }
-                    }
-                }
-
-                function startIdleTimeout() {
-                    idleTimeout = setTimeout(() => {
-                        if (connection && connection.open) {
-                            connection.close(); // Close the connection after 15 minutes of being idle
-                            peerStatus[currentPeerId] = 'offline';
-                            updateStatus(currentPeerId, 'Offline', 'danger');
-                            notifyPeers('offline');
-                            disconnectBtn.classList.add('d-none');
-                            reconnectBtn.classList.remove('d-none');
-                        }
-                    }, idleLimit);
-                }
-
-                function resetIdleTimeout() {
-                    clearIdleTimeout();
-                    startIdleTimeout();
-                }
-
-                function clearIdleTimeout() {
-                    if (idleTimeout) {
-                        clearTimeout(idleTimeout);
-                        idleTimeout = null;
-                    }
-                }
-
-                function handleDisconnection() {
-                    if (connection && connection.open) {
-                        connection.close(); // Ensure the connection is closed
-                    }
-                    updateStatus(currentPeerId, 'Offline', 'danger');
-                    notifyPeers('offline');
-                    disconnectBtn.classList.add('d-none');
-                    reconnectBtn.classList.remove('d-none');
-                    if (peer) {
-                        peer.destroy(); // Ensure the peer instance is properly destroyed
-                    }
-
-                    // Update connection status
-                    connectionStatus.textContent = 'Disconnected';
-                    connectionStatus.className = 'badge badge-danger';
-                }
-
-                function notifyPeers(status) {
-                    if (connection && connection.open) {
-                        connection.send({
-                            type: 'status-update',
-                            peerID: currentPeerId,
-                            status: status
-                        });
-                        console.log('Notified peers of status change:', status);
-                    }
-                }
-
-                function syncConnectionStatus() {
-                    if (connection && connection.open) {
-                        // Show syncing status briefly
-                        connectionStatus.textContent = 'Syncing...';
-                        connectionStatus.className = 'badge badge-warning';
-
-                        // Send current status to peer
-                        connection.send({
-                            type: 'status-update',
-                            peerID: currentPeerId,
-                            status: peerStatus[currentPeerId] || 'online'
-                        });
-
-                        // Request peer status
-                        connection.send({
-                            type: 'status-request',
-                            peerID: currentPeerId,
-                            timestamp: Date.now()
-                        });
-
-                        // Reset to connected status after sync
-                        setTimeout(() => {
-                            if (connection && connection.open) {
-                                connectionStatus.textContent = 'Connected';
-                                connectionStatus.className = 'badge badge-success';
-                            }
-                        }, 1000);
-                    }
-                }
-
-                // Text messaging functionality
-                const messageInput = document.getElementById('message-input');
-                const sendMessageBtn = document.getElementById('send-message-btn');
-                const chatMessages = document.getElementById('chat-messages');
-
-                function sendMessage() {
-                    const message = messageInput.value.trim();
-                    if (message && connection && connection.open) {
-                        // Send message to peer
-                        connection.send({
-                            type: 'chat-message',
-                            message: message,
-                            sender: currentPeerId,
-                            timestamp: new Date().toLocaleTimeString()
-                        });
-
-                        // Add message to local chat
-                        addMessageToChat(message, 'You', 'sent');
-                        messageInput.value = '';
-                    }
-                }
-
-                function addMessageToChat(message, sender, type) {
-                    const messageDiv = document.createElement('div');
-                    messageDiv.className = `message ${type === 'sent' ? 'sent' : 'received'} mb-2`;
-
-                    const time = new Date().toLocaleTimeString();
-                    messageDiv.innerHTML = `
-                        <div class="d-flex ${type === 'sent' ? 'justify-content-end' : 'justify-content-start'}">
-                            <div class="message-bubble ${type === 'sent' ? 'bg-primary text-white' : 'bg-light'} p-2 rounded" style="max-width: 70%;">
-                                <div class="message-text">${escapeHtml(message)}</div>
-                                <small class="message-time ${type === 'sent' ? 'text-white-50' : 'text-muted'}">${time}</small>
-                            </div>
-                        </div>
-                    `;
-
-                    chatMessages.appendChild(messageDiv);
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
-                }
-
-                function escapeHtml(text) {
-                    const div = document.createElement('div');
-                    div.textContent = text;
-                    return div.innerHTML;
-                }
-
-                function updateCallUI(type) {
-                    if (type === 'audio') {
-                        localVideo.style.display = 'none';
-                        mainVideo.style.display = 'none';
-                        audioOnlyIndicator.classList.remove('d-none');
-                    } else {
-                        localVideo.style.display = 'block';
-                        mainVideo.style.display = 'block';
-                        audioOnlyIndicator.classList.add('d-none');
-                    }
-
-                    // Show action buttons when call is active
-                    modalDisconnectBtn.style.display = 'inline-block';
-                    modalReconnectBtn.style.display = 'inline-block';
-                    toggleAudioBtn.style.display = 'inline-block';
-                }
-
-                function hideCallActionButtons() {
-                    modalDisconnectBtn.style.display = 'none';
-                    modalReconnectBtn.style.display = 'none';
-                    toggleAudioBtn.style.display = 'none';
-                }
-
-                function handleCallEnd() {
-                    // Properly close the call if it exists
-                    if (currentCall) {
-                        try { currentCall.close(); } catch (e) { console.warn('Call already closed or error:', e); }
-                    }
-                    currentCall = null;
-                    hideCallActionButtons();
-                    // Hide all call-related modals
-                    $('#video-calling-modal').modal('hide');
-                    $('#ringing-modal').modal('hide');
-                    $('#call-type-modal').modal('hide');
-                    // Stop and release local media stream
-                    if (localVideo && localVideo.srcObject) {
-                        localVideo.srcObject.getTracks().forEach(track => track.stop());
-                        localVideo.srcObject = null;
-                        localVideo.style.display = 'none';
-                    }
-                    if (mainVideo) {
-                        mainVideo.srcObject = null;
-                        mainVideo.style.display = 'none';
-                    }
-                    if (audioOnlyIndicator) {
-                        audioOnlyIndicator.classList.add('d-none');
-                    }
-                    // Reset status to online
-                    peerStatus[currentPeerId] = 'online';
-                    updateStatus(currentPeerId, 'Online', 'success');
-                    notifyPeers('online'); // Ensure remote peer also updates status
-                    // Reset idle timeout since user is active
-                    resetIdleTimeout();
-
-                    if (connection && connection.open) {
-                        connection.send({
-                            type: 'call-ended',
-                            sender: currentPeerId,
-                            timestamp: new Date().toLocaleTimeString()
-                        });
-                    }
-
-                    if (connection && connection.open) {
-                        connection.send({
-                            type: 'call-declined',
-                            peerID: currentPeerId
-                        });
-                    }
-                }
-
-                // Event listeners for messaging
-                sendMessageBtn.addEventListener('click', sendMessage);
-                messageInput.addEventListener('keypress', (e) => {
-                    if (e.key === 'Enter') {
-                        sendMessage();
-                    }
-                });
-
-                // Handle incoming messages
-                function handleIncomingMessage(data) {
-                    if (data.type === 'call-ended') {
-                        console.log('Call-ended by peer');
-                        $('#video-calling-modal').modal('hide');
-                        $('#ringing-modal').modal('hide');
-                        $('#call-type-modal').modal('hide');
-                        return;
-                    }
-                    if (data.type === 'chat-message') {
-                        addMessageToChat(data.message, 'Peer', 'received');
-                        $('#in_chat_modal').modal('show');
-                    }
-                }
-
-                // Start with current user as peerId1
-                setupPeer(peerId1);
-
-                // Hide call action buttons by default
-                hideCallActionButtons();
-
-                disconnectBtn.addEventListener('click', () => {
-                    handleDisconnection();
-                });
-
-                reconnectBtn.addEventListener('click', () => {
-                    reconnectBtn.classList.add('d-none');
-                    setupPeer(currentPeerId); // Reconnect with the same peer ID
-                });
-
-                // Ringing modal event handlers
-                // When answering a call (callee)
-                acceptCallBtn.addEventListener('click', async () => {
-                    stopRingtone();
-                    if (incomingCall) {
-                        $('#ringing-modal').modal('hide');
-                        try {
-                            const stream = await getMediaStream(callType);
-                            localVideo.srcObject = stream;
-                            localVideo.muted = true; // Mute local video to prevent echo
-                            if (callType === 'audio') {
-                                localVideo.style.display = 'none';
-                                mainVideo.style.display = 'none';
-                            } else {
-                                localVideo.style.display = 'block';
-                                mainVideo.style.display = 'block';
-                            }
-                            incomingCall.answer(stream);
-                            currentCall = incomingCall;
-                            peerStatus[currentPeerId] = 'active';
-                            updateStatus(currentPeerId, 'In Call', 'info');
-                            notifyPeers('active');
-                            resetIdleTimeout(); // Reset idle timeout when call starts
-                            incomingCall.on('stream', remoteStream => {
-                                mainVideo.srcObject = remoteStream;
-                                mainVideo.muted = false;
-                                if (callType === 'audio') {
-                                    mainVideo.style.display = 'none';
-                                } else {
-                                    mainVideo.style.display = 'block';
-                                }
-                            });
-                            incomingCall.on('error', err => {
-                                console.error('Call error:', err);
-                                handleCallEnd();
-                            });
-                            incomingCall.on('close', () => {
-                                handleCallEnd();
-                            });
-                            updateCallUI(callType);
-                            $('#video-calling-modal').modal('show');
-                        } catch (err) {
-                            console.error('Failed to get media for call:', err);
-                            alert('Failed to start call. Please check your camera/microphone permissions.');
-                            peerStatus[currentPeerId] = 'online';
-                            updateStatus(currentPeerId, 'Online', 'success');
-                            notifyPeers('online');
-                        }
-                        incomingCall = null;
-                    }
-                });
-
-                declineCallBtn.addEventListener('click', () => {
-                    stopRingtone();
-                    if (incomingCall) {
-                        incomingCall.close();
-                        incomingCall = null;
-                        $('#ringing-modal').modal('hide');
-                        // Notify peer that call was declined
-                        if (connection && connection.open) {
-                            connection.send({
-                                type: 'call-declined',
-                                peerID: currentPeerId
-                            });
-                        }
-                    }
-                });
-
-                // Call type selection event handlers
-                // When making a call (caller)
-                videoCallBtn.addEventListener('click', async () => {
-                    callType = 'video';
-                    $('#call-type-modal').modal('hide');
-                    try {
-                        // Always request a new stream
-                        const stream = await getMediaStream('video');
-                        localVideo.srcObject = stream;
-                        localVideo.muted = true; // Mute local video to prevent echo
-                        localVideo.style.display = 'block';
-                        mainVideo.style.display = 'block';
-                        // Make the call
-                        if (remotePeerId && peer) {
-                            const call = peer.call(remotePeerId, stream, { metadata: { type: 'video' } });
-                            currentCall = call;
-                            // Update status to active
-                            peerStatus[currentPeerId] = 'active';
-                            updateStatus(currentPeerId, 'In Call', 'info');
-                            notifyPeers('active');
-                            resetIdleTimeout(); // Reset idle timeout when call starts
-                            call.on('stream', remoteStream => {
-                                mainVideo.srcObject = remoteStream;
-                                mainVideo.muted = false;
-                                mainVideo.style.display = 'block';
-                            });
-                            call.on('error', err => {
-                                console.error('Call error:', err);
-                                handleCallEnd();
-                            });
-                            call.on('close', () => {
-                                handleCallEnd();
-                            });
-                            updateCallUI(callType);
-                            $('#video-calling-modal').modal('show');
-                        }
-                    } catch (err) {
-                        console.error('Failed to start video call:', err);
-                        alert('Failed to start video call. Please check your camera permissions.');
-                        peerStatus[currentPeerId] = 'online';
-                        updateStatus(currentPeerId, 'Online', 'success');
-                        notifyPeers('online');
-                    }
-                });
-
-                // When making an audio call (caller)
-                audioCallBtn.addEventListener('click', async () => {
-                    callType = 'audio';
-                    $('#call-type-modal').modal('hide');
-                    try {
-                        // Always request a new stream
-                        const stream = await getMediaStream('audio');
-                        localVideo.srcObject = stream;
-                        localVideo.muted = true;
-                        // Hide video elements for audio call
-                        localVideo.style.display = 'none';
-                        mainVideo.style.display = 'none';
-                        if (remotePeerId && peer) {
-                            const call = peer.call(remotePeerId, stream, { metadata: { type: 'audio' } });
-                            currentCall = call;
-                            peerStatus[currentPeerId] = 'active';
-                            updateStatus(currentPeerId, 'In Call', 'info');
-                            notifyPeers('active');
-                            resetIdleTimeout();
-                            call.on('stream', remoteStream => {
-                                // For audio call, do not show video
-                                mainVideo.srcObject = remoteStream;
-                                mainVideo.muted = false;
-                                mainVideo.style.display = 'none';
-                            });
-                            call.on('error', err => {
-                                console.error('Call error:', err);
-                                handleCallEnd();
-                            });
-                            call.on('close', () => {
-                                handleCallEnd();
-                            });
-                            updateCallUI(callType);
-                            $('#video-calling-modal').modal('show');
-                        }
-                    } catch (err) {
-                        console.error('Failed to start audio call:', err);
-                        alert('Failed to start audio call. Please check your microphone permissions.');
-                        peerStatus[currentPeerId] = 'online';
-                        updateStatus(currentPeerId, 'Online', 'success');
-                        notifyPeers('online');
-                    }
-                });
-
-                // Make call button event handler
-                makeCallBtn.addEventListener('click', () => {
-                    if (remotePeerId && peer && connection && connection.open) {
-                        $('#call-type-modal').modal('show');
-                    } else {
-                        alert('Please wait for connection to be established.');
-                    }
-                });
-
-                // Message button event handler
-                messageBtn.addEventListener('click', () => {
-                    console.log('Message button clicked');
-                    console.log('remotePeerId:', remotePeerId);
-                    console.log('peer:', peer);
-                    console.log('connection:', connection);
-                    console.log('connection.open:', connection ? connection.open : 'no connection');
-
-                    if (remotePeerId && peer && connection && connection.open) {
-                        console.log('Opening chat modal...');
-                        modal_toggle('in_chat_modal');
-                    } else {
-                        console.log('Cannot open modal - connection not ready');
-                        alert('Please wait for connection to be established.');
-                    }
-                });
-
-                // Modal action button event handlers
-                modalDisconnectBtn.addEventListener('click', () => {
-                    if (currentCall) {
-                        currentCall.close();
-                        currentCall = null;
-                    }
-                    handleCallEnd();
-                });
-
-                modalReconnectBtn.addEventListener('click', async () => {
-                    try {
-                        const stream = await getMediaStream(callType);
-                        localVideo.srcObject = stream;
-
-                        if (remotePeerId && peer) {
-                            const call = peer.call(remotePeerId, stream);
-                            currentCall = call;
-
-                            call.on('stream', remoteStream => {
-                                console.log('Received remote stream');
-                                mainVideo.srcObject = remoteStream;
-                            });
-
-                            call.on('error', err => {
-                                console.error('Call error:', err);
-                            });
-
-                            call.on('close', () => {
-                                console.log('Call ended');
-                                handleCallEnd();
-                            });
-                        }
-                    } catch (err) {
-                        console.error('Failed to reconnect:', err);
-                        alert('Failed to reconnect. Please check your media permissions.');
-                    }
-                });
-
-                toggleAudioBtn.addEventListener('click', () => {
-                    if (localVideo.srcObject) {
-                        const audioTrack = localVideo.srcObject.getAudioTracks()[0];
-                        if (audioTrack) {
-                            audioTrack.enabled = !audioTrack.enabled;
-                            const icon = toggleAudioBtn.querySelector('i');
-                            if (audioTrack.enabled) {
-                                icon.className = 'bi bi-mic-fill';
-                                toggleAudioBtn.title = 'Mute Audio';
-                            } else {
-                                icon.className = 'bi bi-mic-mute-fill';
-                                toggleAudioBtn.title = 'Unmute Audio';
-                            }
-                        }
-                    }
-                });
-
-            })
-            .catch(err => {
-                console.error('Failed to get media: ', err);
-            });
-
-        // Utility to play/stop ringtone
-        function playRingtone() {
-            const ringtone = document.getElementById('ringtone');
-            if (ringtone) {
-                ringtone.loop = true;
-                ringtone.currentTime = 0;
-                ringtone.play();
-            }
-        }
-        function stopRingtone() {
-            const ringtone = document.getElementById('ringtone');
-            if (ringtone) {
-                ringtone.pause();
-                ringtone.currentTime = 0;
-            }
-        }
-
-        // Also stop ringtone if modal is closed by other means
-        $('#ringing-modal').on('hidden.bs.modal', function () {
-            stopRingtone();
-        });
-
-        // For outgoing call, play ringtone until answered or declined
-        let outgoingRinging = false;
-        function startOutgoingRinging() {
-            if (!outgoingRinging) {
-                playRingtone();
-                outgoingRinging = true;
-            }
-        }
-        function stopOutgoingRinging() {
-            if (outgoingRinging) {
-                stopRingtone();
-                outgoingRinging = false;
-            }
-        }
-        // When making a call (after peer.call), call startOutgoingRinging().
-        // When call is answered (on 'stream') or declined (on 'close'/'error'), call stopOutgoingRinging().
-
-        // --- Ringtone signaling logic ---
-        // When making a call, send a 'ringing' signal to the remote peer
-        function sendRingingSignal() {
-            if (connection && connection.open) {
-                connection.send({ type: 'ringing', peerID: currentPeerId });
-            }
-        }
-
-        // Listen for 'ringing' signal from remote peer
-        if (connection) {
-            connection.on('data', data => {
-                if (data.type === 'ringing') {
-                    playRingtone();
-                    // Optionally show ringing modal if not already shown
-                    if (!$('#ringing-modal').hasClass('show')) {
-                        $('#ringing-modal').modal('show');
-                    }
-                }
-                if (data.type === 'call-declined' || data.type === 'call-answered') {
-                    stopRingtone();
-                }
-            });
-        }
-
-        // When making a call (outgoing), send the ringing signal
-        // (Insert this after peer.call in your call logic)
-        // Example:
-        // const call = peer.call(remotePeerId, stream);
-        // sendRingingSignal();
-        // startOutgoingRinging();
-        // ...
-        // When call is answered or declined, send a stop signal
-        // Example:
-        // connection.send({ type: 'call-answered', peerID: currentPeerId });
-        // stopOutgoingRinging();
-    </script>
-
-
-
+    <dialog id="incoming" aria-labelledby="incoming-title">
+        <span id="incoming-avatar" class="avatar" aria-hidden="true"></span>
+        <h2 id="incoming-title"></h2>
+        <p id="incoming-kind"></p>
+        <div class="row">
+            <button id="decline-btn" class="btn danger" type="button">Decline</button>
+            <button id="accept-btn" class="btn accept" type="button" autofocus>Accept</button>
+        </div>
+    </dialog>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+        <form method="dialog" class="stack">
+            <h2 id="settings-title">Settings</h2>
+            <label class="field">Your name <input id="settings-name" maxlength="40" placeholder="Guest"></label>
+            <p id="devices-hint" class="hint">Your cameras and microphones appear here after your first call.</p>
+            <label class="field" hidden>Microphone <select id="device-audioinput"></select></label>
+            <label class="field" hidden>Camera <select id="device-videoinput"></select></label>
+            <label class="field" hidden>Speaker <select id="device-audiooutput"></select></label>
+            <label id="alerts-row" class="check"><input id="alerts-toggle" type="checkbox"> Notify me about calls and messages when this tab is in the background</label>
+            <button class="btn primary">Done</button>
+        </form>
+    </dialog>
+
+    <div id="toasts" role="status" aria-live="polite"></div>
 </body>
-
 </html>
