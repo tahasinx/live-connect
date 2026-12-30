@@ -7,9 +7,11 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const web = createServer(async (req, res) => {
     try {
         const path = normalize(new URL(req.url, 'http://x').pathname);
@@ -201,6 +203,21 @@ await test('a stranger never receives messages queued for someone else', async (
     assert.ok(!(await cat.textContent('#chat-log')).includes('only for ben'));
     await cat.context().close();
 });
+await test('QR code scans to the invite link and share links keep the room code', async () => {
+    const scan = async selector => {
+        const { data, width, height } = PNG.sync.read(await ann.locator(selector).screenshot());
+        return jsQR(new Uint8ClampedArray(data), width, height)?.data;
+    };
+    await link(ann, 'waiting', 30_000);
+    assert.equal(await scan('#invite .qr'), url);
+    await ann.click('#invite-btn');
+    assert.equal(await scan('#share .qr'), url);
+    await shot(ann, 'share');
+    const hrefs = await ann.$$eval('a.target', links => links.map(a => a.href));
+    assert.equal(hrefs.length, 5);
+    for (const href of hrefs) assert.ok(decodeURIComponent(href).includes(url), href);
+    await ann.click('.close-sheet');
+});
 await test('call works with camera and microphone blocked, on a phone', async () => {
     await link(ann, 'waiting', 30_000);
     const dee = await person('Dee', url, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
@@ -219,8 +236,69 @@ await test('call works with camera and microphone blocked, on a phone', async ()
         await dee.setViewportSize({ width, height: 700 });
         assert.ok(await dee.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `overflow at ${width}`);
     }
+    await dee.setViewportSize({ width: 390, height: 780 });
     await dee.click('#chat-btn');
+    await say(ann, 'hello phone');
+    await dee.waitForSelector('.from-them .bubble');
+    await dee.waitForTimeout(400);
     await shot(dee, 'phone-chat');
+    await dee.goBack(); // Back closes chat, and never drops the call
+    assert.equal(await dee.getAttribute('#room', 'data-chat'), 'closed');
+    await dee.goBack();
+    await dee.waitForSelector('#toasts p');
+    assert.equal(await dee.getAttribute('body', 'data-call'), 'active');
+    await dee.setViewportSize({ width: 780, height: 360 });
+    await shot(dee, 'landscape-call');
+    await dee.setViewportSize({ width: 390, height: 780 });
+    await dee.click('#hangup-btn');
+    await callState(dee, 'idle');
+    await ann.click('#audio-call-btn');
+    await callState(dee, 'incoming');
+    await shot(dee, 'phone-incoming');
+    await dee.click('#accept-btn');
+    await callState(dee, 'active');
+    await dee.waitForTimeout(500);
+    await shot(dee, 'phone-voice');
+    await dee.click('#hangup-btn');
+    await callState(dee, 'idle');
+    await dee.goBack();
+    await dee.waitForSelector('body[data-view=home]');
+});
+await test('phone layouts fit, and the app starts offline', async () => {
+    const page = await person('Ivy', undefined, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await shot(page, 'phone-start');
+    await page.setViewportSize({ width: 780, height: 360 });
+    await shot(page, 'landscape-start');
+    assert.ok(await fits());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#create-btn');
+    await link(page, 'waiting');
+    await shot(page, 'phone-waiting');
+    await page.click('#invite-share');
+    await page.waitForTimeout(400);
+    await shot(page, 'phone-share');
+    assert.ok(await page.evaluate(() => { const d = document.querySelector('#share'); return d.scrollHeight <= d.clientHeight; }));
+    await page.click('.close-sheet');
+    for (const [width, height] of [[320, 568], [360, 640], [780, 360]]) {
+        await page.setViewportSize({ width, height });
+        await shot(page, `waiting-${width}`);
+        assert.ok(await fits(), `overflow at ${width}`);
+        const clipped = await page.evaluate(() => {
+            const area = document.querySelector('#them').getBoundingClientRect();
+            const box = document.querySelector('#invite').getBoundingClientRect();
+            return box.bottom > area.bottom + 1 || box.top < area.top - 1;
+        });
+        assert.ok(!clipped, `invite clipped at ${width}x${height}`);
+        const cut = await page.$$eval('#room > header > *, #controls button', nodes => nodes
+            .filter(n => n.offsetWidth && (n.getBoundingClientRect().right > innerWidth || n.getBoundingClientRect().left < 0)).map(n => n.id));
+        assert.deepEqual(cut, [], `buttons cut off at ${width}`);
+    }
+    await page.click('#leave-btn');
+    await page.context().setOffline(true);
+    await page.reload();
+    assert.ok(await page.isVisible('#create-btn'));
 });
 await test('a crashed browser mid-call is noticed, and the call ends', async () => {
     const solo = await person('Fay');

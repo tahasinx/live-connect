@@ -1,5 +1,5 @@
 let ctx = null;
-let ringback = null;
+let stopRinging = null;
 const ringtone = new Audio('assets/sounds/ring-tone-68676.mp3');
 ringtone.loop = true;
 ringtone.preload = 'none';
@@ -38,6 +38,10 @@ function tone(freqs, seconds, volume) {
 
 export const sound = {
     ringIncoming() {
+        const buzz = () => navigator.vibrate?.([500, 250, 500]);
+        buzz();
+        const timer = setInterval(buzz, 2_500);
+        stopRinging = () => { clearInterval(timer); navigator.vibrate?.(0); };
         ringtone.currentTime = 0;
         ringtone.play().catch(() => {}); // blocked autoplay: the dialog and title still alert
     },
@@ -45,12 +49,12 @@ export const sound = {
         this.stop();
         let gain = tone([440, 480], 1.6, 0.04);
         const timer = setInterval(() => { gain = tone([440, 480], 1.6, 0.04); }, 4_000);
-        ringback = () => { clearInterval(timer); gain.disconnect(); };
+        stopRinging = () => { clearInterval(timer); gain.disconnect(); };
     },
     message() { tone([660], 0.12, 0.05); },
     stop() {
         ringtone.pause();
-        ringback?.();
-        ringback = null;
+        stopRinging?.();
+        stopRinging = null;
     }
 };

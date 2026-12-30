@@ -3,6 +3,7 @@ import { Chat } from './chat.js';
 import { config } from './config.js';
 import { LocalMedia } from './media.js';
 import { RoomSession } from './session.js';
+import { setInvite } from './share.js';
 import { sound, unlock } from './sound.js';
 import { $, formatDuration, newRoomCode, parseRoomCode, store, str } from './util.js';
 
@@ -12,10 +13,10 @@ let session, call, chat;
 let ticker = 0;
 let unread = 0;
 let wakeLock = null;
-let notification = null;
 let presence = 'online';
 const them = { presence: 'online', mic: false, cam: false, screen: false };
 
+const phone = matchMedia('(max-width: 820px), (max-height: 500px)');
 const myName = () => store.get('localStorage', 'name', '') || 'Guest';
 const theirName = () => session?.remote?.name ?? 'Guest';
 const inCall = () => ['connecting', 'active', 'recovering'].includes(call?.state);
@@ -42,8 +43,10 @@ function saveName(value) {
 function enter(code) {
     saveName($('name-input').value);
     unlock();
-    // replaceState does not fire hashchange, so only outside navigation reaches that listener.
-    history.replaceState(null, '', `#${code}`);
+    // pushState does not fire hashchange, so only Back and outside links reach that listener.
+    // Home always sits behind the room, so Back from an opened invite link stays in the app.
+    history.replaceState(null, '', location.pathname + location.search);
+    history.pushState(null, '', `#${code}`);
     openRoom(code);
 }
 
@@ -53,9 +56,9 @@ function openRoom(code) {
     store.set('sessionStorage', 'room', code);
     document.body.dataset.view = 'room';
     $('room-code').textContent = code;
-    $('invite-link').value = location.href;
+    setInvite(location.href, code);
     setUnread(0);
-    toggleChat(matchMedia('(min-width: 1100px)').matches);
+    toggleChat(matchMedia('(min-width: 1100px)').matches && !phone.matches);
 
     session = new RoomSession(code, () => ({ name: myName(), presence, ...mediaState() }));
     call = new CallManager(session, media);
@@ -153,7 +156,8 @@ function renderLink() {
     $('full-actions').hidden = state !== 'full';
     $('chat-input').disabled = !chat.partner;
     $('chat-input').placeholder = !chat.partner ? 'Chat opens when they join'
-        : session.connected ? `Message ${theirName()}` : 'They’ll get this when they’re back';
+        : session.connected ? `Message ${theirName()}` : 'Send for later';
+    $('chat-title').textContent = session.remote?.name ?? 'Chat';
     $('attach-btn').disabled = !session.connected;
     for (const id of ['video-call-btn', 'audio-call-btn']) $(id).disabled = !session.connected;
     renderTiles();
@@ -197,6 +201,7 @@ function fitRemote() {
 /* ---------- Calls ---------- */
 
 function onCallState(state) {
+    if (state === 'incoming') document.querySelectorAll('.sheet[open]').forEach(sheet => sheet.close());
     document.body.dataset.call = state;
     const label = {
         preparing: 'Allow access to your devices',
@@ -223,10 +228,16 @@ function onCallState(state) {
 
     clearInterval(ticker);
     if (state === 'active') {
-        const tick = () => { $('call-status').textContent = formatDuration(Date.now() - call.startedAt); };
+        const tick = () => {
+            const time = formatDuration(Date.now() - call.startedAt);
+            $('call-status').textContent = time;
+            $('return-time').textContent = `Return to call, ${time}`;
+        };
         tick();
         ticker = setInterval(tick, 1_000);
     }
+    if (state !== 'active') $('return-time').textContent = 'Return to call';
+    if (state === 'connecting' && phone.matches) closeChat(); // bring the call to the front
     if (state === 'idle') { $('quality').hidden = true; $('remote-video').srcObject = null; }
     $('room').dataset.incall = !['idle', 'incoming'].includes(state);
     updateTitle();
@@ -321,6 +332,23 @@ function toggleChat(open = !chatVisible()) {
     if (open) { setUnread(0); chat?.scrollToEnd(); }
 }
 
+// On phones chat is a screen of its own, so the Back button or gesture must close it.
+function openChat() {
+    if (chatVisible()) return;
+    toggleChat(true);
+    if (phone.matches) history.pushState({ chat: true }, '');
+}
+
+function closeChat() {
+    if (!chatVisible()) return;
+    toggleChat(false);
+    if (history.state?.chat) history.back();
+}
+
+window.addEventListener('popstate', () => {
+    if (phone.matches && chatVisible() && !history.state?.chat) toggleChat(false);
+});
+
 function setUnread(n) {
     unread = n;
     $('unread').textContent = n > 9 ? '9+' : n;
@@ -341,21 +369,29 @@ function toast(text, ms = 4_500) {
     setTimeout(() => node.remove(), ms);
 }
 
-function notify(body, requireInteraction = false) {
+async function notify(body, requireInteraction = false) {
     if (!document.hidden || !store.get('localStorage', 'alerts') || window.Notification?.permission !== 'granted') return;
-    try {
-        notification = new Notification(APP_NAME, { body, tag: 'live-connect', requireInteraction, icon: 'assets/images/logo/logo.svg' });
-        notification.onclick = () => { window.focus(); notification.close(); };
-    } catch { /* Android Chrome only allows notifications from a service worker */ }
+    const options = {
+        body, requireInteraction, tag: 'live-connect', renotify: true,
+        icon: 'assets/images/app/icon-192.png', data: { url: location.href }
+    };
+    const worker = await navigator.serviceWorker?.getRegistration();
+    if (worker?.active) return worker.showNotification(APP_NAME, options).catch(() => {}); // the only way on Android
+    try { new Notification(APP_NAME, options).onclick = () => window.focus(); } catch { /* unsupported */ }
 }
 
-async function copyInvite() {
+async function clearNotifications() {
+    const worker = await navigator.serviceWorker?.getRegistration();
+    (await worker?.getNotifications())?.forEach(n => n.close());
+}
+
+async function copyInvite(event) {
     try {
         await navigator.clipboard.writeText(location.href);
         toast('Invite link copied');
     } catch {
-        $('invite-link').select();
-        toast('Copy the link from the address bar.');
+        event.target.closest('div:has(.invite-link), dialog').querySelector('.invite-link').select();
+        toast('Copying is blocked. The link is selected, so copy it by hand.');
     }
 }
 
@@ -367,7 +403,7 @@ async function openSettings() {
     $('settings-name').value = store.get('localStorage', 'name', '');
     $('alerts-toggle').checked = Boolean(store.get('localStorage', 'alerts')) && window.Notification?.permission === 'granted';
     $('alerts-row').hidden = !('Notification' in window);
-    $('settings').showModal();
+    openSheet('settings');
     await listDevices();
 }
 
@@ -389,6 +425,35 @@ function applySpeaker() {
     const id = store.get('localStorage', 'device:audiooutput');
     if (id) $('remote-video').setSinkId?.(id).catch(() => {});
 }
+
+function openSheet(id) {
+    if (!$(id).open) $(id).showModal();
+}
+
+/* ---------- Installed app ---------- */
+
+let installPrompt = null;
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const installButtons = document.querySelectorAll('.install');
+const showInstall = on => installButtons.forEach(btn => { btn.hidden = !on; });
+
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; showInstall(true); });
+window.addEventListener('appinstalled', () => { installPrompt = null; showInstall(false); });
+installButtons.forEach(btn => btn.addEventListener('click', async () => {
+    const prompt = installPrompt;
+    installPrompt = null; // a prompt can be shown once
+    showInstall(false);
+    await prompt?.prompt();
+}));
+$('ios-install').hidden = installed || !('standalone' in navigator);
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // the app also works without it
+
+// iOS lays the keyboard over the page instead of resizing it, which would hide the message box.
+visualViewport?.addEventListener('resize', () => {
+    const covered = visualViewport.scale === 1 && window.innerHeight - visualViewport.height > 80;
+    document.documentElement.style.setProperty('--app-height', covered ? `${visualViewport.height}px` : '100dvh');
+    if (covered) { window.scrollTo(0, 0); chat?.scrollToEnd(); }
+});
 
 /* ---------- Draggable self view ---------- */
 
@@ -415,7 +480,8 @@ function enableDrag(tile) {
         const gap = parseFloat(getComputedStyle(tile).right);
         const left = box.left + box.width / 2 < area.left + area.width / 2;
         const top = box.top + box.height / 2 < area.top + area.height / 2;
-        tile.style.translate = `${left ? -(area.width - box.width - 2 * gap) : 0}px ${top ? -(area.height - box.height - 2 * gap) : 0}px`;
+        const topGap = parseFloat(getComputedStyle(tile).scrollMarginTop) || gap;
+        tile.style.translate = `${left ? -(area.width - box.width - 2 * gap) : 0}px ${top ? -(area.height - box.height - gap - topGap) : 0}px`;
     };
     tile.addEventListener('pointerup', drop);
     tile.addEventListener('pointercancel', drop);
@@ -437,11 +503,10 @@ $('start-actions').addEventListener('submit', e => {
 click('create-btn', () => enter(newRoomCode()));
 click('join-btn', () => enter(parseRoomCode(location.hash)));
 click('fresh-btn', () => enter(newRoomCode()));
-click('copy-btn', copyInvite);
-click('invite-copy', copyInvite);
-click('invite-share', () => navigator.share({ title: APP_NAME, text: 'Join me on Live Connect', url: location.href }).catch(() => {}));
-$('invite-share').hidden = !navigator.share;
-$('invite-link').addEventListener('focus', e => e.target.select());
+click('invite-btn', () => openSheet('share'));
+click('invite-share', () => openSheet('share'));
+document.querySelectorAll('.copy-invite').forEach(btn => btn.addEventListener('click', copyInvite));
+document.querySelectorAll('.invite-link').forEach(input => input.addEventListener('focus', () => input.select()));
 click('retry-btn', () => session.retry());
 click('new-room-btn', () => { closeRoom(); enter(newRoomCode()); });
 click('leave-btn', closeRoom);
@@ -450,6 +515,9 @@ click('video-call-btn', () => { unlock(); call.start('video'); });
 click('audio-call-btn', () => { unlock(); call.start('audio'); });
 click('accept-btn', () => call.accept());
 click('decline-btn', () => call.decline());
+document.querySelectorAll('.sheet').forEach(sheet => {
+    sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('.close-sheet')) sheet.close(); });
+});
 $('incoming').addEventListener('cancel', e => { e.preventDefault(); call.decline(); });
 click('hangup-btn', () => call.hangUp());
 click('mic-btn', () => media.toggleMic());
@@ -461,14 +529,19 @@ $('flip-btn').hidden = !matchMedia('(pointer: coarse)').matches;
 $('fullscreen-btn').hidden = !document.fullscreenEnabled;
 click('fullscreen-btn', () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen()));
 
-click('chat-btn', () => { toggleChat(); if (chatVisible()) $('chat-input').focus(); });
-click('chat-close', () => { toggleChat(false); $('chat-btn').focus(); });
+click('chat-btn', () => {
+    if (chatVisible()) return closeChat();
+    openChat();
+    if (!phone.matches) $('chat-input').focus(); // on phones this would open the keyboard over the messages
+});
+click('chat-close', () => { closeChat(); $('chat-btn').focus(); });
+click('return-btn', closeChat);
 click('attach-btn', () => $('file-input').click());
 $('room').addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 $('room').addEventListener('drop', e => {
     if (!e.dataTransfer.files.length) return;
     e.preventDefault();
-    toggleChat(true);
+    openChat();
     chat.sendFiles(e.dataTransfer.files);
 });
 
@@ -508,7 +581,7 @@ setInterval(updatePresence, 30_000);
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         lastActive = Date.now();
-        notification?.close();
+        clearNotifications();
         if (session && chatVisible()) setUnread(0);
         session?.nudge();
         keepAwake();
@@ -521,6 +594,11 @@ window.addEventListener('pageshow', e => { if (e.persisted && session) location.
 window.addEventListener('hashchange', () => {
     const { hash } = location;
     if (session && parseRoomCode(hash) === session.room) return;
+    if (call?.busy) { // a stray Back swipe must not drop a call
+        history.pushState(null, '', `#${session.room}`);
+        toast('You’re in a call. End it before leaving the room.');
+        return;
+    }
     closeRoom();
     if (hash) history.replaceState(null, '', hash);
     showHome();
@@ -532,6 +610,7 @@ if (!window.RTCPeerConnection || !window.Peer) {
     $('unsupported').hidden = false;
     $('home-form').hidden = true;
 }
+if (history.state) history.replaceState(null, '');
 showHome();
 const linked = parseRoomCode(location.hash);
 if (linked && window.Peer && store.get('sessionStorage', 'room') === linked) openRoom(linked); // reload: go straight back in

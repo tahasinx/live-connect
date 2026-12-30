@@ -8,7 +8,20 @@
     <meta name="referrer" content="no-referrer">
     <title>Live Connect</title>
     <meta name="description" content="Private video calls, chat, screen sharing and file transfer between two people, straight from the browser.">
-    <meta name="theme-color" content="#2b1846">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1d1030" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-title" content="Live Connect">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Join me on Live Connect">
+    <meta property="og:description" content="Private video calls, chat and file sharing for two. No account or download needed.">
+    <meta property="og:url" content="https://tahasinx.github.io/live-connect/">
+    <meta property="og:image" content="https://tahasinx.github.io/live-connect/assets/images/app/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/images/app/apple-touch-icon.png">
     <link rel="icon" href="assets/images/logo/logo.svg" type="image/svg+xml">
     <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="assets/css/app.css">
@@ -41,6 +54,7 @@
                     </label>
                     <p id="code-error" class="error" role="alert" hidden>That isn’t a room code. It has 12 letters and numbers, like abcd-efgh-jkmn.</p>
                 </form>
+                <button class="btn quiet install" type="button" hidden>Install the app</button>
             </div>
         </div>
         <div class="home-art"><img src="assets/images/logo/logo.svg" alt=""></div>
@@ -50,8 +64,8 @@
         <header>
             <img src="assets/images/logo/logo.svg" alt="Live Connect" width="36" height="24">
             <p id="link-status" role="status"></p>
-            <button id="copy-btn" class="code-btn" type="button" title="Copy invite link" aria-label="Copy invite link">
-                <span id="room-code"></span><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#link-45deg"/></svg>
+            <button id="invite-btn" class="code-btn" type="button" title="Invite" aria-label="Invite someone">
+                <span id="room-code"></span><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#person-plus-fill"/></svg>
             </button>
             <span class="spacer"></span>
             <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#gear-fill"/></svg></button>
@@ -65,10 +79,11 @@
                     <span id="them-avatar" class="avatar" aria-hidden="true"></span>
                     <p id="them-detail"></p>
                     <div id="invite" hidden>
-                        <input id="invite-link" readonly aria-label="Invite link">
+                        <svg class="qr" role="img" aria-label="QR code for the invite link"></svg>
+                        <input class="invite-link" readonly aria-label="Invite link">
                         <div class="row">
-                            <button id="invite-copy" class="btn primary" type="button">Copy link</button>
-                            <button id="invite-share" class="btn outline" type="button">Share</button>
+                            <button class="btn outline copy-invite" type="button">Copy link</button>
+                            <button id="invite-share" class="btn primary" type="button">Share</button>
                         </div>
                     </div>
                     <div id="full-actions" class="row" hidden>
@@ -92,8 +107,9 @@
 
         <aside id="chat" aria-label="Chat">
             <div class="chat-head">
-                <h2>Chat</h2>
-                <button id="chat-close" class="icon-btn" type="button" title="Close chat" aria-label="Close chat"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#x-lg"/></svg></button>
+                <button id="chat-close" class="icon-btn" type="button" title="Close chat" aria-label="Close chat"><svg class="icon wide-only" aria-hidden="true"><use href="assets/images/icons.svg#x-lg"/></svg><svg class="icon phone-only" aria-hidden="true"><use href="assets/images/icons.svg#chevron-left"/></svg></button>
+                <h2 id="chat-title">Chat</h2>
+                <button id="return-btn" class="phone-only" type="button"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#telephone-fill"/></svg><span id="return-time">Return to call</span></button>
             </div>
             <p id="chat-empty">Messages and files go directly to the other person and disappear when you close this tab.</p>
             <div id="chat-log" role="log" tabindex="0" aria-label="Messages"></div>
@@ -132,7 +148,22 @@
         </div>
     </dialog>
 
-    <dialog id="settings" aria-labelledby="settings-title">
+    <dialog id="share" class="sheet" aria-labelledby="share-title">
+        <div class="sheet-head">
+            <h2 id="share-title">Invite one person</h2>
+            <button class="icon-btn close-sheet" type="button" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="assets/images/icons.svg#x-lg"/></svg></button>
+        </div>
+        <svg class="qr" role="img" aria-label="QR code for the invite link"></svg>
+        <p class="share-code">Scan to join, or use code <b id="share-code"></b></p>
+        <div id="share-targets"></div>
+        <div class="joined">
+            <input class="invite-link" readonly aria-label="Invite link">
+            <button class="btn primary copy-invite" type="button">Copy link</button>
+        </div>
+        <p class="hint">The first person to open this link gets the seat, so send it privately.</p>
+    </dialog>
+
+    <dialog id="settings" class="sheet" aria-labelledby="settings-title">
         <form method="dialog" class="stack">
             <h2 id="settings-title">Settings</h2>
             <label class="field">Your name <input id="settings-name" maxlength="40" placeholder="Guest"></label>
@@ -141,6 +172,8 @@
             <label class="field" hidden>Camera <select id="device-videoinput"></select></label>
             <label class="field" hidden>Speaker <select id="device-audiooutput"></select></label>
             <label id="alerts-row" class="check"><input id="alerts-toggle" type="checkbox"> Notify me about calls and messages when this tab is in the background</label>
+            <button class="btn outline install" type="button" hidden>Install the app</button>
+            <p id="ios-install" class="hint" hidden>To install the app, tap the browser’s Share button, then Add to Home Screen.</p>
             <button class="btn primary">Done</button>
         </form>
     </dialog>

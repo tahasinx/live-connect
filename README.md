@@ -7,6 +7,8 @@ Private video and voice calls, chat, screen sharing and file transfer between tw
 ## Features
 
 - **Private rooms.** Each room has a random 12-character code, shared as a link. It holds two people; a third is told it is full.
+- **Sharing.** QR code, WhatsApp, Telegram, X, email, SMS, or the phone's own share menu.
+- **Installable.** Add it to a home screen for a full-screen app. On phones, chat, calls and dialogs are full screens and bottom sheets, and Back works as expected.
 - **Calls.** Video or voice, with ringing, decline, busy, no-answer and missed-call handling. A blocked or missing camera or microphone never stops a call.
 - **In a call.** Mute, camera on/off (the camera light goes out), screen share, front/back camera, device selection, full screen, draggable self view, connection quality.
 - **Chat.** Delivery receipts, typing indicator, links, and messages that wait for the other person to come back. History lasts until the tab closes.
@@ -41,7 +43,9 @@ Two real browser profiles call each other through a local PeerJS server, includi
 | `assets/js/call.js` | Call state machine |
 | `assets/js/media.js` | Camera, microphone and screen tracks |
 | `assets/js/chat.js`, `files.js` | Messages and file transfer |
+| `assets/js/share.js` | QR code and share links |
 | `assets/js/main.js` | UI |
+| `sw.js`, `manifest.webmanifest` | Installation, offline start, notifications |
 
 ## Before production
 
@@ -53,4 +57,4 @@ Media and messages are encrypted in transit by WebRTC. They go directly between 
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Uses [PeerJS](https://peerjs.com) and [Bootstrap Icons](https://icons.getbootstrap.com) (MIT), Bricolage Grotesque and Instrument Sans (OFL).
+MIT, see [LICENSE](LICENSE). Uses [PeerJS](https://peerjs.com), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [Bootstrap Icons](https://icons.getbootstrap.com) (MIT), Bricolage Grotesque and Instrument Sans (OFL).
