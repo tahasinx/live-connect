@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <!-- A custom PeerJS host or CDN must be added here too. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://api.emailjs.com; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="referrer" content="no-referrer">
     <title>Live Connect</title>
     <meta name="description" content="Private video calls, chat, screen sharing and file transfer between two people, straight from the browser.">
@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="assets/css/app.css">
     <script src="assets/vendor/peerjs.min.js" defer></script>
     <script src="assets/js/main.js" type="module"></script>
+    <script src="assets/js/ping.js" defer></script>
     <script src="assets/js/thedev.js" defer></script>
 </head>
 <body data-view="home">
