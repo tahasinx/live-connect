@@ -57,4 +57,4 @@ Media and messages are encrypted in transit by WebRTC. They go directly between 
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Uses [PeerJS](https://peerjs.com), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [Bootstrap Icons](https://icons.getbootstrap.com) (MIT), Bricolage Grotesque and Instrument Sans (OFL).
+Copyright (c) 2026 Tahasin Islam. All rights reserved, see [LICENSE](LICENSE). Uses [PeerJS](https://peerjs.com), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [Bootstrap Icons](https://icons.getbootstrap.com) (MIT), Bricolage Grotesque and Instrument Sans (OFL).
